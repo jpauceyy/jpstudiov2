@@ -631,7 +631,7 @@ function initFooter() {
   const move = () => {
     const r = band.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) return;
-    const rv = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.65)));
+    const rv = Math.min(1, Math.max(0, (innerHeight - r.top) / Math.min(innerHeight * 0.65, r.height * 0.7)));
     band.style.setProperty('--rv', (1 - Math.pow(1 - rv, 3)).toFixed(3));
     const p = (r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2 + r.height / 2);
     media.style.transform = `translate3d(0, ${(p * 70).toFixed(1)}px, 0)`;
