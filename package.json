@@ -1,0 +1,16 @@
+{
+  "name": "jpstudiov2",
+  "private": true,
+  "version": "2.0.0",
+  "scripts": {
+    "build": "tailwindcss -i src/tailwind.css -o assets/tailwind.css --minify",
+    "dev": "npm run build && concurrently -k \"tailwindcss -i src/tailwind.css -o assets/tailwind.css --watch\" \"serve . -l 4173\"",
+    "start": "npm run build && serve . -l 4173"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "concurrently": "^9.0.0",
+    "serve": "^14.2.0",
+    "tailwindcss": "^4.1.0"
+  }
+}
