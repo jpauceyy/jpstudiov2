@@ -614,7 +614,7 @@ a.cl__tile:hover .cl__logo { background: var(--accent); }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
 .back .arr { transition: transform .4s var(--ease); }
 .back:hover .arr { transform: translateX(-4px); }
-.case__title { font-size: clamp(3.4rem, 13vw, 14rem); line-height: .86; letter-spacing: -0.068em; font-weight: 550; margin: clamp(28px, 5vw, 80px) 0 clamp(28px, 4vw, 60px); text-wrap: balance; }
+.case__title { font-size: clamp(3.2rem, 13vw, 14rem); line-height: .86; letter-spacing: -0.068em; font-weight: 550; margin: clamp(28px, 5vw, 80px) 0 clamp(28px, 4vw, 60px); text-wrap: balance; }
 .case__intro { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); row-gap: 32px; padding-bottom: clamp(36px, 5vw, 72px); }
 .case__hook { grid-column: 1 / -1; font-size: clamp(1.4rem, 2.6vw, 2.5rem); line-height: 1.18; letter-spacing: -0.035em; font-weight: 450; max-width: 26ch; }
 .case__dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--g); }
