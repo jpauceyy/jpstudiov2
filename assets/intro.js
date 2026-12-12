@@ -191,7 +191,7 @@ export async function play({ hero, loader, mark, lock = () => {} }) {
   });
 
   // Upload textures and compile before the clock starts, so the first frames don't stutter.
-  renderer.compile(scene, camera);
+  try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
   textures.forEach((t) => renderer.initTexture(t));
 
   const markState = handle.intro;

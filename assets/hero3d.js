@@ -8,6 +8,9 @@ const HALVES = [
   [[188, 0], [488, 600], [0, 600], [118, 364], [157.13, 442.26], [114.26, 528], [373.74, 528], [148.87, 78.26]],
   [[512.6, 600], [212.6, 0], [700.6, 0], [582.6, 236], [543.47, 157.74], [586.33, 72], [326.86, 72], [551.73, 521.74]],
 ];
+// Break long setup work into separate tasks so input and paint are never held for a whole second.
+const yieldToMain = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+
 const W = 3.2;               // world width of the mark
 const H = W * 600 / 700.6;
 const K = W / 700.6;
@@ -50,7 +53,7 @@ function glassMaterial() {
   });
 }
 
-export function mount(hero, { reduced = false } = {}) {
+export async function mount(hero, { reduced = false } = {}) {
   const canvas = hero.querySelector('[data-gl]');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0xffffff, 0);
@@ -58,7 +61,9 @@ export function mount(hero, { reduced = false } = {}) {
   renderer.toneMapping = THREE.NoToneMapping;
 
   const scene = new THREE.Scene();
+  await yieldToMain();
   scene.environment = studioEnvironment(renderer);
+  await yieldToMain();
 
   const mark = new THREE.Mesh(markGeometry(), glassMaterial());
   const spin = new THREE.Group();   // continuous turn
@@ -151,6 +156,9 @@ export function mount(hero, { reduced = false } = {}) {
   function kick() { if (!raf && onStage() && !reduced) { last = performance.now(); raf = requestAnimationFrame(loop); } }
   addEventListener('scroll', kick, { passive: true });
   document.addEventListener('visibilitychange', kick);
+  // Compile the glass shader off the main thread (KHR_parallel_shader_compile) before the first frame.
+  await yieldToMain();
+  try { await renderer.compileAsync(scene, camera); } catch (e) { /* first render compiles synchronously */ }
   new ResizeObserver(fit).observe(hero);
   fit();
   kick();
@@ -161,7 +169,7 @@ export function mount(hero, { reduced = false } = {}) {
 // clipped to the wrapper, so the mark slips behind the cards. It rests by the notes heading, travels with
 // the reader down the page and lands beside "Ten years in the game". It always keeps to that scroll path:
 // the pointer only nudges and tilts it slightly.
-export function mountFloat(section, { reduced = false } = {}) {
+export async function mountFloat(section, { reduced = false } = {}) {
   const canvas = section.querySelector('[data-gl2]');
   const anchors = [...section.querySelectorAll('[data-anchor]')];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -169,7 +177,9 @@ export function mountFloat(section, { reduced = false } = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene();
+  await yieldToMain();
   scene.environment = studioEnvironment(renderer);
+  await yieldToMain();
   const spin = new THREE.Group(), bank = new THREE.Group();
   spin.add(new THREE.Mesh(markGeometry(), glassMaterial())); bank.add(spin); scene.add(bank);
   const key = new THREE.DirectionalLight(0xcdefff, 2.2); key.position.set(-3, 4, 5); scene.add(key);
@@ -230,6 +240,7 @@ export function mountFloat(section, { reduced = false } = {}) {
   }, { passive: true });
 
   let yaw = 0.4, last = performance.now(), raf = 0, visible = false, first = true;
+  try { await renderer.compileAsync(scene, camera); } catch (e) { /* first render compiles synchronously */ }
   fit();
   { const p = toWorld(...Object.values(restPoint())); pos.x = p.x; pos.y = p.y; }
   function draw(dtMs) {

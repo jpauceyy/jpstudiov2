@@ -102,7 +102,7 @@ function runLoader() {
     root.style.overflow = on ? 'hidden' : '';
     if (lenis) on ? lenis.stop() : lenis.start();
   };
-  return import('./intro.js?v=in5')
+  return import('./intro.js?v=in6')
     .then((m) => m.play({ hero, loader, mark: heroMark, lock }))
     .catch(() => { lock(false); root.classList.remove('intro'); loader.remove(); });
 }
@@ -486,7 +486,7 @@ function initHero3D() {
   if (!hero || saveData) return;
   const c = document.createElement('canvas');
   if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; // flat SVG mark stays
-  heroMark = import('./hero3d.js?v=in5').then((m) => m.mount(hero, { reduced })).catch(() => null);
+  heroMark = import('./hero3d.js?v=in6').then((m) => m.mount(hero, { reduced })).catch(() => null);
 }
 
 /* ---------- [D] notes: glass mark returns behind the cards, cards tilt toward the cursor ---------- */
@@ -496,7 +496,7 @@ function initNotes() {
     const io = new IntersectionObserver(([en]) => {
       if (!en.isIntersecting) return;
       io.disconnect();
-      import('./hero3d.js?v=in5').then((m) => m.mountFloat(sec, { reduced })).catch(() => {});
+      import('./hero3d.js?v=in6').then((m) => m.mountFloat(sec, { reduced })).catch(() => {});
     }, { rootMargin: '600px 0px' });
     io.observe(sec);
   });
