@@ -102,7 +102,7 @@ function runLoader() {
     root.style.overflow = on ? 'hidden' : '';
     if (lenis) on ? lenis.stop() : lenis.start();
   };
-  return import('./intro.js?v=in6')
+  return import('./intro.js?v=in8')
     .then((m) => m.play({ hero, loader, mark: heroMark, lock }))
     .catch(() => { lock(false); root.classList.remove('intro'); loader.remove(); });
 }
@@ -486,7 +486,13 @@ function initHero3D() {
   if (!hero || saveData) return;
   const c = document.createElement('canvas');
   if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; // flat SVG mark stays
-  heroMark = import('./hero3d.js?v=in6').then((m) => m.mount(hero, { reduced })).catch(() => null);
+  // The flat SVG mark is the first paint. The 3D mark (Three.js + glass shader, the page's heaviest work) is
+  // loaded once the page has finished loading and the main thread is idle, then crossfades in over the flat
+  // one. This also means the first-visit intro does not run: it needs the mark ready up front, so runLoader()
+  // sees no heroMark and simply shows the page. intro.js is kept for a future, lighter intro.
+  const start = () => { import('./hero3d.js?v=in8').then((m) => m.mount(hero, { reduced })).catch(() => null); };
+  const arm = () => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : start()), 1500);
+  if (document.readyState === 'complete') arm(); else addEventListener('load', arm, { once: true });
 }
 
 /* ---------- [D] notes: glass mark returns behind the cards, cards tilt toward the cursor ---------- */
@@ -496,7 +502,7 @@ function initNotes() {
     const io = new IntersectionObserver(([en]) => {
       if (!en.isIntersecting) return;
       io.disconnect();
-      import('./hero3d.js?v=in6').then((m) => m.mountFloat(sec, { reduced })).catch(() => {});
+      import('./hero3d.js?v=in8').then((m) => m.mountFloat(sec, { reduced })).catch(() => {});
     }, { rootMargin: '600px 0px' });
     io.observe(sec);
   });
@@ -623,20 +629,22 @@ function initFooter() {
   }
   const band = $('[data-foot-band]');
   if (!band) return;
-  const media = $('.foot__media', band);
+  const foot = band.closest('.foot');
   const v = $('video', band);
-  new IntersectionObserver(([en]) => (en.isIntersecting ? playVideo(v) : pauseVideo(v)), { threshold: 0.1 }).observe(band);
-  if (reduced) return;
-  band.classList.add('has-reveal');
+  // The band is position:fixed in curtain mode, so observe the footer (the clipped container), not the band.
+  new IntersectionObserver(([en]) => (en.isIntersecting ? playVideo(v) : pauseVideo(v)), { threshold: 0.1 }).observe(foot || band);
+  if (reduced || !foot || !CSS.supports('clip-path', 'inset(0)')) return;
+  // Curtain reveal: the footer content (opaque) scrolls up over the pinned video band; --rv is how much of the band is uncovered.
+  foot.classList.add('is-curtain');
+  const content = $('.foot__in', foot);
   const move = () => {
-    const r = band.getBoundingClientRect();
+    const r = foot.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) return;
-    const rv = Math.min(1, Math.max(0, (innerHeight - r.top) / Math.min(innerHeight * 0.65, r.height * 0.7)));
+    const rv = Math.min(1, Math.max(0, (innerHeight - content.getBoundingClientRect().bottom) / band.offsetHeight));
     band.style.setProperty('--rv', (1 - Math.pow(1 - rv, 3)).toFixed(3));
-    const p = (r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2 + r.height / 2);
-    media.style.transform = `translate3d(0, ${(p * 70).toFixed(1)}px, 0)`;
   };
   addEventListener('scroll', () => requestAnimationFrame(move), { passive: true });
+  addEventListener('resize', move);
   move();
 }
 

@@ -5,8 +5,8 @@
   COLOUR  White paper, ink #0C0C0D, greys; one accent (brand electric #2F6BFF) for live states only.
   TYPE    Geist (display + text), Geist Mono (labels, numbers, metadata). Tight, oversized headlines.
 */
-@font-face { font-family: "Geist"; src: url("https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Geist Mono"; src: url("https://cdn.jsdelivr.net/npm/geist@1.3.1/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --paper: #ffffff;
@@ -844,3 +844,24 @@ a.cl__tile:hover .cl__logo { background: var(--accent); }
 .shead--center .shead__title { max-width: 16ch; }
 .shead--center .shead__aside { flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: 0; }
 .shead--center .shead__aside p { max-width: 52ch; margin-inline: auto; text-wrap: balance; }
+
+
+/* ---------- hero reveal: CSS-driven so it never waits on JS (keeps the hero copy out of the JS critical path) ---------- */
+@keyframes heroRise { from { opacity: 0; transform: translateY(28px); } }
+html.js .hero [data-reveal] { opacity: 1; transform: none; transition: none; animation: heroRise 1s var(--ease) calc(var(--d, 0) * 70ms) backwards; }
+
+/* ---------- image parallax: scroll-driven, no JS. Uses the independent translate/scale properties so hover zooms still work ---------- */
+@keyframes imgParallax { from { translate: 0 -4.5%; } to { translate: 0 4.5%; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .tw__media img, .ab__img img, .case__heromedia img, .gvid img { scale: 1.1; animation: imgParallax linear both; animation-timeline: view(); }
+    @media (min-width: 900px) { .jn__media img { scale: 1.1; animation: imgParallax linear both; animation-timeline: view(); } }
+  }
+}
+
+/* ---------- footer curtain: the video band is pinned to the viewport bottom and the footer content slides up over it ---------- */
+.foot.is-curtain { --bh: max(300px, 45vh); position: relative; clip-path: inset(0); padding-bottom: var(--bh); }
+.foot.is-curtain .foot__in { position: relative; z-index: 1; background: var(--paper); }
+.foot.is-curtain .foot__band { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bh); z-index: 0; border-top: 0; --rv: 0; }
+.foot.is-curtain .foot__media { top: 0; height: 100%; will-change: auto; scale: calc(1.14 - .14 * var(--rv)); }
+.foot.is-curtain .foot__legal { opacity: var(--rv); transform: translateY(calc((1 - var(--rv)) * 14px)); }
