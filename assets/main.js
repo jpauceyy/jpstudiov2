@@ -672,7 +672,7 @@ function initBilling() {
   const set = (mode) => {
     box.dataset.billing = mode;
     opts.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.billingOpt === mode)));
-    $$('[data-plan]', box).forEach((a) => { a.href = `../contact/index.html?package=${a.dataset.plan}&billing=${mode}`; });
+    $$('[data-plan]', box).forEach((a) => { a.href = `/contact?package=${a.dataset.plan}&billing=${mode}`; });
   };
   opts.forEach((b) => b.addEventListener('click', () => set(b.dataset.billingOpt)));
   });
