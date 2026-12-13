@@ -480,29 +480,67 @@ function initFaq() {
   });
 }
 
+/* ---------- WebGL capability: real GPU or nothing ---------- */
+// The 3D marks need hardware WebGL. With software WebGL (SwiftShader, llvmpipe: machines without GPU acceleration,
+// which includes the Lighthouse / PageSpeed lab) creating a context alone costs hundreds of ms on the main thread and
+// every glass frame blocks it, so those visitors keep the flat SVG mark. The probe runs in a worker on an
+// OffscreenCanvas so its own cost never lands on the main thread; without worker support it falls back to a quick
+// main-thread check (cheap on real GPUs). Resolves true only for a hardware renderer.
+const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i;
+let glProbe = null;
+function fastGL() {
+  if (glProbe) return glProbe;
+  const judge = (name) => (typeof name === 'string' ? !SOFTWARE_GL.test(name) : false);
+  const onMain = () => {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return false;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const ok = judge(String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)));
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return ok;
+    } catch (e) { return false; }
+  };
+  glProbe = new Promise((resolve) => {
+    if (saveData) return resolve(false);
+    if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return resolve(onMain());
+    const src = `try{const c=new OffscreenCanvas(1,1);const gl=c.getContext('webgl2')||c.getContext('webgl');
+      if(!gl){postMessage(null)}else{const e=gl.getExtension('WEBGL_debug_renderer_info');
+      postMessage(String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)));
+      const l=gl.getExtension('WEBGL_lose_context');l&&l.loseContext()}}catch(e){postMessage(undefined)}`;
+    let w, url;
+    const done = (v) => { try { w && w.terminate(); url && URL.revokeObjectURL(url); } catch (e) { /* ignore */ } resolve(v); };
+    try {
+      url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      w = new Worker(url);
+      w.onmessage = (e) => done(e.data === undefined ? onMain() : e.data === null ? false : judge(e.data));
+      w.onerror = () => done(onMain());
+    } catch (e) { done(onMain()); }
+  });
+  return glProbe;
+}
+
 /* ---------- hero 3D glass mark ---------- */
 let heroMark = null; // resolves to the mark's handle once the 3D hero is running
 function initHero3D() {
   if (!hero || saveData) return;
-  const c = document.createElement('canvas');
-  if (!(c.getContext('webgl2') || c.getContext('webgl'))) return; // flat SVG mark stays
   // The flat SVG mark is the first paint. The 3D mark (Three.js + glass shader, the page's heaviest work) is
-  // loaded once the page has finished loading and the main thread is idle, then crossfades in over the flat
-  // one. This also means the first-visit intro does not run: it needs the mark ready up front, so runLoader()
-  // sees no heroMark and simply shows the page. intro.js is kept for a future, lighter intro.
-  const start = () => { import('./hero3d.js?v=in8').then((m) => m.mount(hero, { reduced })).catch(() => null); };
+  // loaded once the page has finished loading, the main thread is idle and a hardware GPU is confirmed, then
+  // crossfades in over the flat one. This also means the first-visit intro does not run: it needs the mark ready
+  // up front, so runLoader() sees no heroMark and simply shows the page. intro.js is kept for a future, lighter intro.
+  const start = () => fastGL().then((ok) => ok && import('./hero3d.js?v=in8').then((m) => m.mount(hero, { reduced }))).catch(() => null);
   const arm = () => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : start()), 1500);
   if (document.readyState === 'complete') arm(); else addEventListener('load', arm, { once: true });
 }
 
 /* ---------- [D] notes: glass mark returns behind the cards, cards tilt toward the cursor ---------- */
 function initNotes() {
-  const canGL = !saveData && (() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })();
-  if (canGL) $$('.fl').forEach((sec) => {
+  if (!saveData) $$('.fl').forEach((sec) => {
     const io = new IntersectionObserver(([en]) => {
       if (!en.isIntersecting) return;
       io.disconnect();
-      import('./hero3d.js?v=in8').then((m) => m.mountFloat(sec, { reduced })).catch(() => {});
+      fastGL().then((ok) => ok && import('./hero3d.js?v=in8').then((m) => m.mountFloat(sec, { reduced }))).catch(() => {});
     }, { rootMargin: '600px 0px' });
     io.observe(sec);
   });
